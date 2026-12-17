@@ -1,0 +1,878 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PLATFORM_OWNER
+  COMPANY_ADMIN
+  HR_MANAGER
+  DEPARTMENT_MANAGER
+  EMPLOYEE
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  INACTIVE
+  TERMINATED
+  ON_LEAVE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum EmploymentEventType {
+  HIRED
+  PROMOTED
+  TRANSFERRED
+  DESIGNATION_CHANGE
+  DEPARTMENT_CHANGE
+  MANAGER_CHANGE
+  SALARY_CHANGE
+  STATUS_CHANGE
+  TERMINATED
+  REHIRED
+  OTHER
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  ON_LEAVE
+  HOLIDAY
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum WorkflowModule {
+  LEAVE
+}
+
+enum SalaryComponentType {
+  EARNING
+  DEDUCTION
+}
+
+enum SalaryCalculationType {
+  FIXED
+  PERCENTAGE
+}
+
+enum PayrollRunStatus {
+  DRAFT
+  PROCESSED
+  PAID
+  CANCELLED
+}
+
+enum PayslipStatus {
+  DRAFT
+  ISSUED
+  PAID
+}
+
+enum JobOpeningStatus {
+  OPEN
+  CLOSED
+  ON_HOLD
+}
+
+enum HiringStage {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
+enum ReviewStatus {
+  DRAFT
+  SUBMITTED
+  COMPLETED
+}
+
+enum GoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum FeedbackType {
+  PRAISE
+  CONSTRUCTIVE
+  GENERAL
+}
+
+enum DocumentCategory {
+  EMPLOYEE_DOCUMENT
+  PROFILE_IMAGE
+  APPLICANT_RESUME
+  ORGANIZATION_DOCUMENT
+  OTHER
+}
+
+model Organization {
+  id                 String                 @id @default(cuid())
+  name               String
+  slug               String                 @unique
+  email              String?
+  phone              String?
+  website            String?
+  address            String?
+  stripeCustomerId   String?                @unique
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  settings           OrganizationSetting?
+  subscription       Subscription?
+  users              User[]
+  employees          Employee[]
+  departments        Department[]
+  designations       Designation[]
+  shifts             Shift[]
+  holidays           Holiday[]
+  attendanceRecords  AttendanceRecord[]
+  employmentHistory  EmploymentHistory[]
+  leaveTypes         LeaveType[]
+  leaveBalances      LeaveBalance[]
+  leaveRequests      LeaveRequest[]
+  approvalWorkflows  ApprovalWorkflow[]
+  salaryComponents   SalaryComponent[]
+  employeeSalaries   EmployeeSalary[]
+  payrollRuns        PayrollRun[]
+  payslips           Payslip[]
+  jobOpenings        JobOpening[]
+  applicants         Applicant[]
+  performanceReviews PerformanceReview[]
+  goals              Goal[]
+  feedbacks          Feedback[]
+  documents          Document[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  stripeWebhookEvents StripeWebhookEvent[]
+
+  @@index([createdAt])
+}
+
+model OrganizationSetting {
+  organizationId      String       @id
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  currency            String       @default("USD")
+  timezone            String       @default("UTC")
+  locale              String       @default("en")
+  dateFormat          String       @default("YYYY-MM-DD")
+  weekStartDay        Int          @default(1)
+  fiscalYearStartMonth Int         @default(1)
+  workingDays         Int[]        @default([1, 2, 3, 4, 5])
+  updatedAt           DateTime     @updatedAt
+}
+
+model Plan {
+  id            String         @id @default(cuid())
+  code          String         @unique
+  name          String
+  description   String
+  maxEmployees  Int?
+  maxStorageMb  Int?
+  maxAdminSeats Int?
+  features      String[]       @default([])
+  isPublic      Boolean        @default(true)
+  isActive      Boolean        @default(true)
+  contactSales  Boolean        @default(false)
+  sortOrder     Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  prices        PlanPrice[]
+  subscriptions Subscription[]
+
+  @@index([isActive, isPublic])
+}
+
+model PlanPrice {
+  id             String       @id @default(cuid())
+  planId         String
+  plan           Plan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  billingCycle   BillingCycle
+  currency       String
+  amountCents    Int
+  stripePriceId  String?      @unique
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([planId, billingCycle, currency])
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  organizationId         String             @unique
+  organization           Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planId                 String
+  plan                   Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  status                 SubscriptionStatus @default(ACTIVE)
+  billingCycle           BillingCycle?
+  currency               String             @default("USD")
+  stripeCustomerId       String?            @unique
+  stripeSubscriptionId   String?            @unique
+  stripePriceId          String?
+  stripeProductId        String?
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  trialEndsAt            DateTime?
+  gracePeriodEndsAt      DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
+  canceledAt             DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  @@index([planId])
+  @@index([status])
+}
+
+model User {
+  id                    String              @id @default(cuid())
+  organizationId        String?
+  organization          Organization?       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email                 String              @unique
+  passwordHash          String?
+  googleId              String?             @unique
+  name                  String
+  role                  Role                @default(EMPLOYEE)
+  isActive              Boolean             @default(true)
+  emailVerifiedAt       DateTime?
+  locale                String              @default("en")
+  avatarUrl             String?
+  avatarPublicId        String?
+  lastLoginAt           DateTime?
+  failedLoginAttempts   Int                 @default(0)
+  lockedUntil           DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  employee              Employee?
+  refreshTokens         RefreshToken[]
+  authTokens            AuthToken[]
+  reviewedLeaveRequests LeaveRequest[]      @relation("LeaveReviewer")
+  attendanceMarked      AttendanceRecord[]  @relation("AttendanceMarker")
+  employmentHistoryCreated EmploymentHistory[] @relation("EmploymentHistoryCreator")
+  payrollProcessed      PayrollRun[]        @relation("PayrollProcessor")
+  jobOpeningsCreated    JobOpening[]        @relation("JobOpeningCreator")
+  performanceReviewsReviewed PerformanceReview[] @relation("ReviewReviewer")
+  goalsCreated          Goal[]              @relation("GoalCreator")
+  feedbacksGiven        Feedback[]          @relation("FeedbackAuthor")
+  uploadedDocuments     Document[]          @relation("DocumentUploader")
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+
+  @@index([organizationId, role])
+}
+
+model RefreshToken {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String   @unique
+  familyId     String
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdByIp  String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, familyId])
+  @@index([expiresAt])
+}
+
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+model OAuthState {
+  id               String    @id @default(cuid())
+  stateHash        String    @unique
+  redirectPath     String?
+  organizationName String?
+  expiresAt        DateTime
+  usedAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+model Department {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  managerId      String?
+  manager        Employee?    @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  employees      Employee[]
+  jobOpenings    JobOpening[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model Designation {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  level          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  employees      Employee[]
+  jobOpenings    JobOpening[]
+
+  @@unique([organizationId, title])
+  @@index([organizationId])
+}
+
+model Employee {
+  id                     String              @id @default(cuid())
+  organizationId         String
+  organization           Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId                 String?             @unique
+  user                   User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  employeeCode           String
+  firstName              String
+  lastName               String
+  email                  String?
+  phone                  String?
+  dateOfBirth            DateTime?           @db.Date
+  gender                 Gender?
+  dateOfJoining          DateTime            @db.Date
+  dateOfLeaving          DateTime?           @db.Date
+  employmentStatus       EmploymentStatus    @default(ACTIVE)
+  employmentType         EmploymentType      @default(FULL_TIME)
+  departmentId           String?
+  department             Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designationId          String?
+  designation            Designation?        @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  managerId              String?
+  manager                Employee?           @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
+  directReports          Employee[]          @relation("EmployeeManager")
+  shiftId                String?
+  shift                  Shift?              @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  address                String?
+  city                   String?
+  state                  String?
+  country                String?
+  postalCode             String?
+  emergencyContactName   String?
+  emergencyContactPhone  String?
+  deletedAt              DateTime?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  managedDepartments     Department[]        @relation("DepartmentManager")
+  employmentHistory      EmploymentHistory[]
+  attendanceRecords      AttendanceRecord[]
+  leaveBalances          LeaveBalance[]
+  leaveRequests          LeaveRequest[]
+  employeeSalary         EmployeeSalary?
+  payslips               Payslip[]
+  performanceReviews     PerformanceReview[]
+  goals                  Goal[]
+  feedbacks              Feedback[]
+  documents              Document[]
+
+  @@unique([organizationId, employeeCode])
+  @@index([organizationId, employmentStatus])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, userId])
+  @@index([managerId])
+  @@index([deletedAt])
+}
+
+model EmploymentHistory {
+  id              String              @id @default(cuid())
+  organizationId  String
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String
+  employee        Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  eventType       EmploymentEventType
+  title           String
+  description     String?
+  effectiveDate   DateTime            @db.Date
+  oldValue        Json?
+  newValue        Json?
+  createdByUserId String?
+  createdBy       User?               @relation("EmploymentHistoryCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime            @default(now())
+
+  @@index([organizationId, employeeId, effectiveDate])
+}
+
+model Shift {
+  id             String             @id @default(cuid())
+  organizationId String
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  startTime      String
+  endTime        String
+  breakMinutes   Int                @default(0)
+  graceMinutes   Int                @default(0)
+  workingDays    Int[]              @default([1, 2, 3, 4, 5])
+  isActive       Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  employees      Employee[]
+  attendanceRecords AttendanceRecord[]
+
+  @@unique([organizationId, name])
+}
+
+model Holiday {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  date           DateTime     @db.Date
+  description    String?
+  isOptional     Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, name, date])
+  @@index([organizationId, date])
+}
+
+model AttendanceRecord {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date           DateTime         @db.Date
+  shiftId        String?
+  shift          Shift?           @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  checkInAt      DateTime?
+  checkOutAt     DateTime?
+  status         AttendanceStatus @default(PRESENT)
+  workedMinutes  Int?
+  lateMinutes    Int              @default(0)
+  notes          String?
+  markedByUserId String?
+  markedBy       User?            @relation("AttendanceMarker", fields: [markedByUserId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([organizationId, employeeId, date])
+  @@index([organizationId, date])
+  @@index([organizationId, employeeId, date])
+}
+
+model LeaveType {
+  id                 String        @id @default(cuid())
+  organizationId     String
+  organization       Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name               String
+  code               String
+  description        String?
+  defaultAnnualDays  Decimal       @default(0) @db.Decimal(6, 2)
+  isPaid             Boolean       @default(true)
+  requiresApproval   Boolean       @default(true)
+  isActive           Boolean       @default(true)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  balances           LeaveBalance[]
+  requests           LeaveRequest[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, name])
+}
+
+model LeaveBalance {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId    String
+  leaveType      LeaveType    @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  year           Int
+  allocatedDays  Decimal      @default(0) @db.Decimal(6, 2)
+  usedDays       Decimal      @default(0) @db.Decimal(6, 2)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, employeeId, leaveTypeId, year])
+  @@index([organizationId, year])
+}
+
+model ApprovalWorkflow {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  module         WorkflowModule  @default(LEAVE)
+  steps          Json
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  leaveRequests  LeaveRequest[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, module, isActive])
+}
+
+model LeaveRequest {
+  id              String             @id @default(cuid())
+  organizationId  String
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String
+  employee        Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId     String
+  leaveType       LeaveType          @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  startDate       DateTime           @db.Date
+  endDate         DateTime           @db.Date
+  totalDays       Decimal            @db.Decimal(6, 2)
+  reason          String?
+  status          LeaveRequestStatus @default(PENDING)
+  workflowId      String?
+  workflow        ApprovalWorkflow?  @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  currentStep     Int                @default(0)
+  reviewedByUserId String?
+  reviewedBy      User?              @relation("LeaveReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedAt      DateTime?
+  reviewNote      String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([organizationId, employeeId, status])
+  @@index([organizationId, status, startDate])
+  @@index([organizationId, startDate, endDate])
+}
+
+model SalaryComponent {
+  id               String                @id @default(cuid())
+  organizationId   String
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name             String
+  type             SalaryComponentType
+  calculationType  SalaryCalculationType @default(FIXED)
+  fixedAmountCents Int                   @default(0)
+  percentage       Decimal?              @db.Decimal(6, 2)
+  isActive         Boolean               @default(true)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+}
+
+model EmployeeSalary {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String       @unique
+  employee        Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  baseSalaryCents Int
+  currency        String       @default("USD")
+  effectiveFrom   DateTime     @db.Date
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([organizationId, isActive])
+}
+
+model PayrollRun {
+  id                    String           @id @default(cuid())
+  organizationId        String
+  organization          Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  month                 Int
+  year                  Int
+  status                PayrollRunStatus @default(DRAFT)
+  currency              String           @default("USD")
+  totalGrossCents       Int              @default(0)
+  totalDeductionsCents  Int              @default(0)
+  totalNetCents         Int              @default(0)
+  employeeCount         Int              @default(0)
+  processedByUserId     String?
+  processedBy           User?            @relation("PayrollProcessor", fields: [processedByUserId], references: [id], onDelete: SetNull)
+  processedAt           DateTime?
+  paidAt                DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  payslips              Payslip[]
+
+  @@unique([organizationId, year, month])
+  @@index([organizationId, status])
+}
+
+model Payslip {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  payrollRunId      String
+  payrollRun        PayrollRun   @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employeeId        String
+  employee          Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  basicSalaryCents  Int
+  grossSalaryCents  Int
+  deductionsCents   Int
+  netSalaryCents    Int
+  currency          String
+  breakdown         Json
+  status            PayslipStatus @default(DRAFT)
+  issuedAt          DateTime?
+  paidAt            DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@unique([payrollRunId, employeeId])
+  @@index([organizationId, employeeId])
+}
+
+model JobOpening {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  departmentId   String?
+  department     Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designationId  String?
+  designation    Designation?     @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  location       String?
+  employmentType EmploymentType   @default(FULL_TIME)
+  description    String
+  requirements   String?
+  salaryMinCents Int?
+  salaryMaxCents Int?
+  currency       String           @default("USD")
+  vacancies      Int              @default(1)
+  status         JobOpeningStatus @default(OPEN)
+  closingDate    DateTime?        @db.Date
+  openedByUserId String?
+  openedBy       User?            @relation("JobOpeningCreator", fields: [openedByUserId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  applicants     Applicant[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, departmentId])
+}
+
+model Applicant {
+  id             String      @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobOpeningId   String
+  jobOpening     JobOpening  @relation(fields: [jobOpeningId], references: [id], onDelete: Cascade)
+  firstName      String
+  lastName       String
+  email          String
+  phone          String?
+  stage          HiringStage @default(APPLIED)
+  source         String?
+  rating         Int?
+  notes          String?
+  appliedAt      DateTime    @default(now())
+  hiredAt        DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  documents      Document[]
+
+  @@unique([jobOpeningId, email])
+  @@index([organizationId, jobOpeningId, stage])
+}
+
+model PerformanceReview {
+  id                   String       @id @default(cuid())
+  organizationId       String
+  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId           String
+  employee             Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewerUserId       String?
+  reviewer             User?        @relation("ReviewReviewer", fields: [reviewerUserId], references: [id], onDelete: SetNull)
+  cycleName            String
+  periodStart          DateTime     @db.Date
+  periodEnd            DateTime     @db.Date
+  overallRating        Int?
+  status               ReviewStatus @default(DRAFT)
+  strengths            String?
+  areasForImprovement  String?
+  comments             String?
+  submittedAt          DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  feedbacks            Feedback[]
+
+  @@index([organizationId, employeeId, cycleName])
+  @@index([organizationId, status])
+}
+
+model Goal {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String
+  employee        Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  dueDate         DateTime?    @db.Date
+  status          GoalStatus   @default(NOT_STARTED)
+  progress        Int          @default(0)
+  createdByUserId String?
+  createdBy       User?        @relation("GoalCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([organizationId, employeeId, status])
+}
+
+model Feedback {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  authorUserId   String
+  author         User           @relation("FeedbackAuthor", fields: [authorUserId], references: [id], onDelete: Cascade)
+  reviewId       String?
+  review         PerformanceReview? @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+  type           FeedbackType   @default(GENERAL)
+  content        String
+  createdAt      DateTime       @default(now())
+
+  @@index([organizationId, employeeId, createdAt])
+}
+
+model Document {
+  id                String           @id @default(cuid())
+  organizationId    String
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedByUserId  String
+  uploadedBy        User             @relation("DocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  employeeId        String?
+  employee          Employee?        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  applicantId       String?
+  applicant         Applicant?       @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  name              String
+  originalName      String
+  mimeType          String
+  extension         String
+  sizeBytes         Int
+  category          DocumentCategory @default(OTHER)
+  provider          String           @default("cloudinary")
+  publicId          String           @unique
+  resourceType      String
+  deliveryType      String
+  format            String?
+  width             Int?
+  height            Int?
+  secureUrl         String?
+  metadata          Json?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([organizationId, category])
+  @@index([organizationId, employeeId])
+  @@index([organizationId, applicantId])
+}
+
+model Notification {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           String
+  title          String
+  message        String
+  data           Json?
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, userId, readAt, createdAt])
+}
+
+model AuditLog {
+  id             String        @id @default(cuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorUserId    String?
+  actor          User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  action         String
+  entityType     String
+  entityId       String?
+  metadata       Json?
+  ip             String?
+  userAgent      String?
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, entityType, entityId])
+}
+
+model StripeWebhookEvent {
+  id             String        @id @default(cuid())
+  stripeEventId  String        @unique
+  type           String
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  payload        Json?
+  processedAt    DateTime      @default(now())
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId])
+}

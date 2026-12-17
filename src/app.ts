@@ -3,7 +3,7 @@ import express, { type Express, type Request, type Response } from "express";
 import { pinoHttp } from "pino-http";
 import { randomUUID } from "node:crypto";
 import { env } from "./config/env.js";
-import { checkDatabase } from "./lib/db-health.js";
+import { checkDatabase } from "./lib/prisma.js";
 import { logger } from "./lib/logger.js";
 import { sendResponse } from "./lib/response.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";

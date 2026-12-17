@@ -1,6 +1,6 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
-import { closeDatabase } from "./lib/db-health.js";
+import { disconnectDatabase } from "./lib/prisma.js";
 import { logger } from "./lib/logger.js";
 
 const app = createApp();
@@ -23,7 +23,7 @@ async function shutdown(signal: string, exitCode = 0): Promise<void> {
 
   server.close(async (closeError) => {
     try {
-      await closeDatabase();
+      await disconnectDatabase();
     } catch (error) {
       logger.error({ err: error }, "Error closing database connections");
     }
