@@ -8,6 +8,7 @@ import { logger } from "./lib/logger.js";
 import { sendResponse } from "./lib/response.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
 import { corsMiddleware, globalRateLimiter, originGuard, securityHeaders } from "./middleware/security.js";
+import { apiRouter } from "./routes/index.js";
 
 export function createApp(): Express {
   const app = express();
@@ -95,6 +96,8 @@ export function createApp(): Express {
       });
     }
   });
+
+  app.use("/api/v1", apiRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
