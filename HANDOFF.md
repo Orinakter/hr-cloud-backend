@@ -1,32 +1,29 @@
 ﻿# HANDOFF.md
 
 ## Current status
-- Phase: Phase 2 — Core HR (T-011 DONE); next T-012
-- Latest commit: pending T-011 commit
-- Verification: T-011 `typecheck`, `lint`, `npx vitest run tests/leave.test.ts` — 4/4 passing.
+- Phase: Phase 2 — Core HR (T-012 DONE); next T-013
+- Latest commit: pending T-012 commit
+- Verification: T-012 `typecheck`, `lint`, `npx vitest run tests/payroll.test.ts` — 4/4 passing.
 
 ## Completed work
-- T-001..T-011 done. T-011 adds:
-  - Leave types `/api/v1/leave/types` (`leave` feature, `LEAVE_TYPE_READ`/`LEAVE_TYPE_MANAGE`): paginated list/search/active filter, detail, CRUD; unique code/name per org (`LEAVE_TYPE_CODE_TAKEN`, `LEAVE_TYPE_NAME_TAKEN`); delete blocked while requests reference (`LEAVE_TYPE_IN_USE`).
-  - Balances `/api/v1/leave/balances`:
-    - `POST /initialize` (`LEAVE_BALANCE_MANAGE`) idempotently creates balances for all active employees and leave types from each type's `defaultAnnualDays` (`skipDuplicates`).
-    - `GET /` (`LEAVE_READ`) filters year/employee/leaveType; `GET /me` (`LEAVE_SELF`) own balances.
-    - `POST /` (`LEAVE_BALANCE_MANAGE`) upserts allocated days; rejects allocation below used days (`LEAVE_BALANCE_BELOW_USED`).
-  - Leave requests `/api/v1/leave/requests`:
-    - `POST /` (`LEAVE_APPLY`): validates non-crossing same-year range, counts working days from `OrganizationSetting.workingDays` (default Mon–Fri) excluding org holidays; rejects empty working-day range (`LEAVE_NO_WORKING_DAYS`), overlapping pending/approved requests (`LEAVE_OVERLAP`), missing/insufficient balance where required.
-    - Selects first active `LEAVE` approval workflow when org has `workflows` feature; otherwise single-step manager/admin/HR approval. Leave types with `requiresApproval=false` auto-approve and deduct balance immediately.
-    - `GET /` (`LEAVE_READ`) scoped list via `buildEmployeeScopeWhere` with status/type/employee/date filters; `GET /me` (`LEAVE_SELF`); `GET /:id` scoped detail.
-    - `POST /:id/approve` and `/reject` (`LEAVE_APPROVE`): multi-step workflow enforces current step role (`LEAVE_STEP_NOT_AUTHORIZED`), department manager must manage applicant; final approval locks balance row `FOR UPDATE` and deducts atomically; notifications emitted to employee/approvers.
-    - `POST /:id/cancel` (`LEAVE_APPLY`): owner or `LEAVE_MANAGE`; only pending/approved; releases deducted balance on approved cancellation (`LEAVE_REQUEST_NOT_CANCELABLE`).
-    - Pending/approved status guard for reviews (`LEAVE_REQUEST_NOT_PENDING`); audit logs for requests/types/balances/workflows.
-  - Workflows `/api/v1/workflows` (`workflows` feature, `WORKFLOW_READ`/`WORKFLOW_MANAGE`): CRUD for `ApprovalWorkflow` with steps (`DEPARTMENT_MANAGER`/`HR_MANAGER`/`COMPANY_ADMIN`, 1–5 steps), unique name (`WORKFLOW_NAME_TAKEN`), delete blocked when leave requests reference it (`WORKFLOW_IN_USE`), audit logs.
-  - Localized error codes for leave/workflow in en/bn/hi.
+- T-001..T-012 done. T-012 adds:
+  - Payroll `/api/v1/payroll/*` gated by `requireFeature("payroll")` (Free/Starter denied with `FEATURE_NOT_AVAILABLE`).
+  - Salary components (`/components`, `PAYROLL_READ`/`PAYROLL_MANAGE`): paginated list/search/type/active filters, detail, CRUD; `FIXED` or `PERCENTAGE` calculation validated (fixed > 0, percentage 1–100 for percentage, fixed-only for fixed); unique name per org (`SALARY_COMPONENT_NAME_TAKEN`); audit logs.
+  - Employee salaries (`/salaries`): `PUT /salaries/:employeeId` upserts base salary cents, currency (3-letter ISO upper), effective date, active flag, employee existence validation, audit; `GET /salaries` filters search/department/isActive; `GET /salaries/:employeeId`; `GET /salaries/me` (`PAYROLL_SELF`).
+  - Payroll runs (`/runs`):
+    - `POST /` creates a period (month/year) run; duplicate org+period blocked (`PAYROLL_PERIOD_EXISTS`); eligible = non-deleted employees not `TERMINATED`/`INACTIVE` with active salary effective on/before period end; rejects none (`PAYROLL_NO_ELIGIBLE_EMPLOYEES`).
+    - Computes payslips from active salary components: gross = basic + fixed/percentage earnings; deductions = fixed/percentage deductions; net = gross − deductions; percentage rounded to nearest cent; breakdown JSON stores basic, earnings, deductions, totals. Run totals and employeeCount stored.
+    - `POST /:id/process` DRAFT→PROCESSED (payslips ISSUED + issuedAt, processedBy/processedAt); `POST /:id/pay` PROCESSED→PAID (payslips PAID + paidAt); `POST /:id/cancel` DRAFT/PROCESSED→CANCELLED (payslips reset to DRAFT); invalid transitions 409 `PAYROLL_RUN_INVALID_STATE`; audit logs.
+    - List/filter year/month/status/sort/pagination; detail includes payslips.
+  - Payslips (`/payslips`): `GET /me` (`PAYROLL_SELF`) only own ISSUED/PAID slips from non-cancelled runs; `GET /` (`PAYROLL_READ`) filters employee/run/year/month/status; `GET /:id` (`PAYROLL_SELF`) enforces ownership unless `PAYROLL_READ` (foreign users get 404 `PAYSLIP_NOT_FOUND`).
+  - Summary `GET /payroll/summary?year=` (`PAYROLL_READ`): totals (gross/deductions/net/employeeCount/runs excluding CANCELLED) + counts by status.
+  - Localized payroll error codes in en/bn/hi.
 
 ## Next task
-- T-012: Payroll: salary components, employee salary, payroll runs/payslips, processing/payment, summaries; `payroll` feature gate (`src/modules/payroll/*`). Free/Starter denied; run computes gross/deductions/net correctly from components; duplicate period blocked; own payslips only; tests.
+- T-013: Recruitment: job openings CRUD, applicants, stages, funnel metrics; `recruitment` feature gate (`src/modules/recruitment/*`). CRUD/stage transitions validated; funnel counts correct; feature gate; tests.
 
 ## Key decisions
-- Balance ledger is represented by atomic `LeaveBalance` `usedDays` updates under `SELECT ... FOR UPDATE` inside transactions plus audit logs; cancellation restores used days clamped at zero.
-- Leave day calculation uses org working days + holidays; requests cannot cross calendar years; pending requests do not reserve balance, deduction happens atomically at final approval (or immediately for auto-approved types).
-- Multi-step approval workflow is only used when the org's plan includes `workflows` (Growth+); Free/Starter get single-step approval. The workflow's first active LEAVE workflow applies to all leave requests.
-- Workflow step approval requires exact role match (including COMPANY_ADMIN cannot substitute for an HR_MANAGER step).
+- Salary component definitions are organization-wide and applied to every eligible employee in a run; EmployeeSalary holds base salary per employee.
+- Runs snapshot computed payslip values and breakdown JSON at creation; later salary/component edits do not retroactively change draft/processed runs.
+- Employee-visible payslips are limited to ISSUED/PAID of non-cancelled runs; draft runs and cancelled runs stay hidden until processed.
+- Route-level query validation (`validate({ query })`) assigns parsed query to `req.query`; controllers cast the already-parsed query rather than re-parsing transformed booleans.
