@@ -1,19 +1,24 @@
 ﻿# HANDOFF.md
 
 ## Current status
-- Phase: Phase 2 — Billing & Core HR (T-008 DONE); next T-009
-- Latest commit: pending T-008 commit
-- Verification: T-008 `typecheck`, `lint`, `npx vitest run tests/billing.test.ts` — 3/3 passing; `npm run stripe:sync -- --dry-run` lists 6 paid prices.
+- Phase: Phase 2 — Core HR (T-009 DONE); next T-010
+- Latest commit: pending T-009 commit
+- Verification: T-009 `typecheck`, `lint`, `npx vitest run tests/employees.test.ts` — 3/3 passing.
 
 ## Completed work
-- T-001..T-008 done. T-008 adds: `src/lib/stripe.ts` (lazy Stripe client + 502 STRIPE_ERROR wrapper), `/api/v1/billing/*` admin-only routes (`POST /checkout`, `/portal`, `/change-plan`, `/cancel`, `/resume`) gated by `BILLING_MANAGE` (COMPANY_ADMIN only), `src/modules/webhooks/*` mounted before JSON parsing with raw body + signature verification + transactional idempotency (`StripeWebhookEvent.stripeEventId` unique, replay returns `duplicate: true`), handlers for `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.payment_failed|succeeded` (status mapping, 7-day PAST_DUE grace, CANCELED fallback to Free), `scripts/stripe-sync.ts` + `npm run stripe:sync` (idempotent Stripe product/price sync; DB is source of truth for `PlanPrice.stripePriceId`), new localized error codes.
-- Billing never trusts client success; only verified webhooks or platform owner assignment update subscription state. `STRIPE_WEBHOOK_SECRET` empty -> 503 `WEBHOOK_NOT_CONFIGURED`. Free/Enterprise (contact sales) plans rejected from checkout (`BILLING_PLAN_NOT_PURCHASABLE`); unsynced price -> 503 `BILLING_PRICE_NOT_SYNCED`.
-- `tests/setup.ts` sets a deterministic `STRIPE_WEBHOOK_SECRET` for tests.
+- T-001..T-009 done. T-009 adds:
+  - `src/lib/date.ts` (UTC date-only parsing/formatting/helpers) and `dateOnlySchema` + `optionalNullableTextSchema` in `src/lib/validation.ts`.
+  - `src/lib/scope.ts`: `getEmployeeScope` / `buildEmployeeScopeWhere` — COMPANY_ADMIN & HR_MANAGER ORG scope, DEPARTMENT_MANAGER scoped to self + direct reports + same department, EMPLOYEE self only.
+  - Departments module (`/api/v1/departments`): paginated/search/sort list, detail, create, update, delete; unique name per org; manager must be org employee; delete blocked while active employees assigned (`DEPARTMENT_IN_USE`); gated by `core_hr`; reads `DEPARTMENT_READ`, writes `DEPARTMENT_MANAGE`.
+  - Designations module (`/api/v1/designations`): same CRUD patterns; unique title; delete blocked while assigned (`DESIGNATION_IN_USE`).
+  - Employees module (`/api/v1/employees`): `GET /me`, scoped list (`search`, department/designation/manager/status/type filters, sort, pagination), scoped detail, create/update/soft-delete; auto `HIRED` history on create and automatic change history (`DEPARTMENT_CHANGE`, `DESIGNATION_CHANGE`, `MANAGER_CHANGE`, `STATUS_CHANGE`, `TERMINATED`, `REHIRED`, etc.) on update with optional `effectiveDate`; manual history `GET/POST /:id/history`; manager cycle/self validation; user link uniqueness; department/designation/shift existence checks; active employee plan limit enforced on create and re-activation via `assertEmployeeLimit`; soft delete sets `deletedAt` and clears department manager references. Soft-deleted employees excluded from lists, detail, scope and limit counts.
+  - New localized codes: `DEPARTMENT_*`, `DESIGNATION_*`, `EMPLOYEE_*`, `SHIFT_NOT_FOUND`.
 
 ## Next task
-- T-009: Employees, departments, designations, employment history; soft delete; employee limits; pagination/filter/sort; self/manager scopes (`src/modules/employees/*`, `departments/*`, `designations/*`, `src/lib/scope.ts`).
+- T-010: Shifts, holidays, attendance: check-in/out, manual mark, list/filter, summaries, self scope (`src/modules/attendance/*`, `shifts/*`, `holidays/*`).
 
 ## Key decisions
-- Stripe prices synced by `scripts/stripe-sync.ts` (dry-run supported); Free/contact-sales/zero-amount prices skipped. Changing DB amount/interval results in new Stripe price + old price deactivated.
-- Webhook processing is one DB transaction: event row insert first (unique), domain updates + audit log (`SUBSCRIPTION_SYNCED`, etc.), event organizationId update; failures roll back so Stripe retries.
-- Webhook test signing uses `Stripe.webhooks.generateTestHeaderString`; no live Stripe API calls in tests (network paths tested via validation/auth gates).
+- Employee records are soft-deleted (`deletedAt`), all reads filter `deletedAt: null`; active count excludes `TERMINATED` and `INACTIVE`.
+- History snapshots store JSON old/new values; create uses `HIRED`; update derives change events only for fields actually changed.
+- Attendance/self endpoints should reuse `src/lib/scope.ts` and `src/lib/date.ts`.
+- Vitest `testTimeout`/`hookTimeout` raised to 120s because the remote Neon database adds latency per query.

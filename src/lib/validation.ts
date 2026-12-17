@@ -1,4 +1,20 @@
 import { z } from "zod";
+import { isDateOnlyString, parseDateOnly } from "./date.js";
+
+export const dateOnlySchema = z
+  .string()
+  .trim()
+  .refine(isDateOnlyString, "Expected a valid date in YYYY-MM-DD format")
+  .transform((value) => parseDateOnly(value));
+
+export const optionalNullableTextSchema = (maxLength: number) =>
+  z
+    .string()
+    .trim()
+    .max(maxLength)
+    .nullable()
+    .optional()
+    .transform((value) => (value === "" ? null : value));
 
 export const emailSchema = z
   .string()
