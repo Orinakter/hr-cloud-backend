@@ -1,16 +1,19 @@
 ﻿# HANDOFF.md
 
 ## Current status
-- Phase: Phase 2 — Billing & Core HR (T-007 DONE); next T-008
-- Latest commit: `6c1374c feat(organizations): add org settings user management and localized errors`; T-007 commit follow-up
-- Verification: T-007 `typecheck`, `lint`, `npx vitest run tests/subscriptions.test.ts` — 8/8 passing.
+- Phase: Phase 2 — Billing & Core HR (T-008 DONE); next T-009
+- Latest commit: pending T-008 commit
+- Verification: T-008 `typecheck`, `lint`, `npx vitest run tests/billing.test.ts` — 3/3 passing; `npm run stripe:sync -- --dry-run` lists 6 paid prices.
 
 ## Completed work
-- T-001..T-007 done. T-007 adds: `src/config/features.ts`, public `/plans` + platform `/platform/plans` CRUD + nested prices + `/platform/prices/:id`, `/platform/subscriptions` + `/platform/organizations/:organizationId/subscription` manual assignment, `/subscription` overview with usage, `entitlements.service.ts` (ACTIVE/TRIALING, PAST_DUE grace 7d via gracePeriodEndsAt or currentPeriodEnd+7d, CANCELED/EXPIRED/trial-expired fallback FREE), `requireFeature` middleware, `plan-limits.service.ts` (employees, admin seats transactional, storage), admin seat enforcement wired into user invite/update.
+- T-001..T-008 done. T-008 adds: `src/lib/stripe.ts` (lazy Stripe client + 502 STRIPE_ERROR wrapper), `/api/v1/billing/*` admin-only routes (`POST /checkout`, `/portal`, `/change-plan`, `/cancel`, `/resume`) gated by `BILLING_MANAGE` (COMPANY_ADMIN only), `src/modules/webhooks/*` mounted before JSON parsing with raw body + signature verification + transactional idempotency (`StripeWebhookEvent.stripeEventId` unique, replay returns `duplicate: true`), handlers for `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.payment_failed|succeeded` (status mapping, 7-day PAST_DUE grace, CANCELED fallback to Free), `scripts/stripe-sync.ts` + `npm run stripe:sync` (idempotent Stripe product/price sync; DB is source of truth for `PlanPrice.stripePriceId`), new localized error codes.
+- Billing never trusts client success; only verified webhooks or platform owner assignment update subscription state. `STRIPE_WEBHOOK_SECRET` empty -> 503 `WEBHOOK_NOT_CONFIGURED`. Free/Enterprise (contact sales) plans rejected from checkout (`BILLING_PLAN_NOT_PURCHASABLE`); unsynced price -> 503 `BILLING_PRICE_NOT_SYNCED`.
+- `tests/setup.ts` sets a deterministic `STRIPE_WEBHOOK_SECRET` for tests.
 
 ## Next task
-- T-008: Stripe billing: Checkout, Billing Portal, plan change/cancel, raw webhook verification + idempotency (`StripeWebhookEvent`), lifecycle states + grace, `scripts/stripe-sync.ts` DB price sync; `STRIPE_WEBHOOK_SECRET` empty -> 503 `WEBHOOK_NOT_CONFIGURED`.
+- T-009: Employees, departments, designations, employment history; soft delete; employee limits; pagination/filter/sort; self/manager scopes (`src/modules/employees/*`, `departments/*`, `designations/*`, `src/lib/scope.ts`).
 
 ## Key decisions
-- Public plan response hides `stripePriceId`; platform responses include it. Plan code immutable after create; prices unique per (planId, billingCycle, currency). `stripePriceId` unique when set.
-- Manual subscription assignment endpoint exists for Enterprise/offline deals. Entitlement fallback returns Free plan features/limits with `fallbackToFree=true`.
+- Stripe prices synced by `scripts/stripe-sync.ts` (dry-run supported); Free/contact-sales/zero-amount prices skipped. Changing DB amount/interval results in new Stripe price + old price deactivated.
+- Webhook processing is one DB transaction: event row insert first (unique), domain updates + audit log (`SUBSCRIPTION_SYNCED`, etc.), event organizationId update; failures roll back so Stripe retries.
+- Webhook test signing uses `Stripe.webhooks.generateTestHeaderString`; no live Stripe API calls in tests (network paths tested via validation/auth gates).

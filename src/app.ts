@@ -8,6 +8,7 @@ import { logger } from "./lib/logger.js";
 import { sendResponse } from "./lib/response.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
 import { corsMiddleware, globalRateLimiter, originGuard, securityHeaders } from "./middleware/security.js";
+import { webhookRouter } from "./modules/webhooks/webhook.route.js";
 import { apiRouter } from "./routes/index.js";
 
 export function createApp(): Express {
@@ -53,6 +54,8 @@ export function createApp(): Express {
     req.requestId = typeof req.id === "string" ? req.id : randomUUID();
     next();
   });
+
+  app.use("/api/v1/webhooks", webhookRouter);
 
   app.use(cookieParser());
   app.use(express.json({ limit: "1mb" }));

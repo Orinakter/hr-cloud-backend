@@ -14,7 +14,7 @@ import type { AssignSubscriptionInput, ListPlatformSubscriptionsQuery } from "./
 
 const ADMIN_ROLES = ["COMPANY_ADMIN", "HR_MANAGER"] as const;
 
-async function getOverviewForOrganization(organizationId: string): Promise<SubscriptionOverviewView> {
+export async function getOrganizationSubscriptionOverview(organizationId: string): Promise<SubscriptionOverviewView> {
   const entitlements = await getEntitlements(organizationId);
   const [employees, adminSeats, storage] = await Promise.all([
     prisma.employee.count({
@@ -38,7 +38,7 @@ async function getOverviewForOrganization(organizationId: string): Promise<Subsc
 
 export async function getSubscriptionOverview(auth: AuthContext | undefined): Promise<SubscriptionOverviewView> {
   const organizationId = requireOrganizationId(auth);
-  return getOverviewForOrganization(organizationId);
+  return getOrganizationSubscriptionOverview(organizationId);
 }
 
 export interface PlatformSubscriptionListResult {
@@ -116,5 +116,5 @@ export async function assignSubscription(
       userAgent: meta.userAgent,
     });
   });
-  return getOverviewForOrganization(organizationId);
+  return getOrganizationSubscriptionOverview(organizationId);
 }
