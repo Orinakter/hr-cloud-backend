@@ -9,6 +9,7 @@ import { sendInvitationEmail } from "../../lib/mail.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireOrganizationId } from "../../lib/tenant.js";
 import { runTransaction } from "../../lib/transaction.js";
+import { assertAdminSeatLimit } from "../subscriptions/plan-limits.service.js";
 import type { InviteUserInput, ListUsersQuery, UpdateUserInput } from "./user.validation.js";
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -83,6 +84,7 @@ export async function inviteUser(
     if (!organization) throw notFound("ORGANIZATION_NOT_FOUND", "Organization not found");
     const existing = await tx.user.findUnique({ where: { email: input.email }, select: { id: true } });
     if (existing) throw conflict("USER_EMAIL_TAKEN", "A user with this email already exists");
+    await assertAdminSeatLimit(tx, organizationId, { additionalSeats: isAdminRole(input.role) ? 1 : 0 });
 
     const user = await tx.user.create({
       data: {
@@ -145,6 +147,14 @@ async function applyUserUpdate(
         "USER_SELF_MODIFICATION",
         "You cannot deactivate your own account or change your own role",
       );
+    }
+
+    const resultingActive = input.isActive ?? target.isActive;
+    const resultingRole = input.role ?? target.role;
+    const wasActiveAdmin = target.isActive && isAdminRole(target.role);
+    const willBeActiveAdmin = resultingActive && isAdminRole(resultingRole);
+    if (!wasActiveAdmin && willBeActiveAdmin) {
+      await assertAdminSeatLimit(tx, organizationId, { additionalSeats: 1, excludeUserId: target.id });
     }
 
     const willDeactivate = input.isActive === false;

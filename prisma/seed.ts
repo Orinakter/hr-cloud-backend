@@ -1,5 +1,6 @@
 import "dotenv/config";
 import argon2 from "argon2";
+import { FEATURE_KEYS } from "../src/config/features.js";
 import { prisma } from "../src/lib/prisma.js";
 
 interface PlanSeed {
@@ -15,24 +16,7 @@ interface PlanSeed {
   prices: Array<{ billingCycle: "MONTHLY" | "YEARLY"; currency: string; amountCents: number }>;
 }
 
-const ALL_FEATURES = [
-  "core_hr",
-  "attendance",
-  "leave",
-  "documents",
-  "basic_reports",
-  "payroll",
-  "recruitment",
-  "performance",
-  "workflows",
-  "advanced_analytics",
-  "automation",
-  "audit_logs",
-  "integrations",
-  "api_access",
-  "sso",
-  "priority_support",
-];
+const ALL_FEATURES = [...FEATURE_KEYS];
 
 const PLAN_SEEDS: PlanSeed[] = [
   {
