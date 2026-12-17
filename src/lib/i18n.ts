@@ -120,6 +120,12 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     PERFORMANCE_GOAL_INVALID_STATE: "Cancelled goals cannot be updated",
     PERFORMANCE_FEEDBACK_NOT_FOUND: "Feedback not found",
     PERFORMANCE_SCOPE_FORBIDDEN: "You cannot manage performance records for this employee",
+    FILE_REQUIRED: "A file upload is required",
+    INVALID_FILE_TYPE: "The uploaded file type is not allowed",
+    DOCUMENT_NOT_FOUND: "Document not found",
+    DOCUMENT_SCOPE_FORBIDDEN: "You cannot manage documents for this employee or applicant",
+    CLOUDINARY_NOT_CONFIGURED: "File storage is not configured",
+    CLOUDINARY_ERROR: "File storage provider request failed",
   },
   bn: {
     INTERNAL_ERROR: "অভ্যন্তরীণ সার্ভার ত্রুটি",
@@ -236,6 +242,12 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     PERFORMANCE_GOAL_INVALID_STATE: "বাতিল করা লক্ষ্য হালনাগাদ করা যাবে না",
     PERFORMANCE_FEEDBACK_NOT_FOUND: "মতামত পাওয়া যায়নি",
     PERFORMANCE_SCOPE_FORBIDDEN: "এই কর্মচারীর কর্মদক্ষতা রেকর্ড আপনি পরিচালনা করতে পারবেন না",
+    FILE_REQUIRED: "একটি ফাইল আপলোড প্রয়োজন",
+    INVALID_FILE_TYPE: "আপলোড করা ফাইলের ধরন অনুমোদিত নয়",
+    DOCUMENT_NOT_FOUND: "নথি পাওয়া যায়নি",
+    DOCUMENT_SCOPE_FORBIDDEN: "এই কর্মচারী বা আবেদনকারীর নথি আপনি পরিচালনা করতে পারবেন না",
+    CLOUDINARY_NOT_CONFIGURED: "ফাইল স্টোরেজ কনফিগার করা হয়নি",
+    CLOUDINARY_ERROR: "ফাইল স্টোরেজ প্রদানকারীর অনুরোধ ব্যর্থ হয়েছে",
   },
   hi: {
     INTERNAL_ERROR: "आंतरिक सर्वर त्रुटि",
@@ -352,6 +364,12 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     PERFORMANCE_GOAL_INVALID_STATE: "रद्द किए गए लक्ष्य अपडेट नहीं किए जा सकते",
     PERFORMANCE_FEEDBACK_NOT_FOUND: "प्रतिक्रिया नहीं मिली",
     PERFORMANCE_SCOPE_FORBIDDEN: "आप इस कर्मचारी के प्रदर्शन रिकॉर्ड प्रबंधित नहीं कर सकते",
+    FILE_REQUIRED: "फ़ाइल अपलोड आवश्यक है",
+    INVALID_FILE_TYPE: "अपलोड की गई फ़ाइल का प्रकार अनुमत नहीं है",
+    DOCUMENT_NOT_FOUND: "दस्तावेज़ नहीं मिला",
+    DOCUMENT_SCOPE_FORBIDDEN: "आप इस कर्मचारी या आवेदक के दस्तावेज़ प्रबंधित नहीं कर सकते",
+    CLOUDINARY_NOT_CONFIGURED: "फ़ाइल स्टोरेज कॉन्फ़िगर नहीं है",
+    CLOUDINARY_ERROR: "फ़ाइल स्टोरेज प्रदाता का अनुरोध विफल रहा",
   },
 };
 
