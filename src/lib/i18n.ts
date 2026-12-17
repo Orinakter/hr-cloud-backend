@@ -126,6 +126,8 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     DOCUMENT_SCOPE_FORBIDDEN: "You cannot manage documents for this employee or applicant",
     CLOUDINARY_NOT_CONFIGURED: "File storage is not configured",
     CLOUDINARY_ERROR: "File storage provider request failed",
+    NOTIFICATION_NOT_FOUND: "Notification not found",
+    AUDIT_LOG_NOT_FOUND: "Audit log not found",
   },
   bn: {
     INTERNAL_ERROR: "অভ্যন্তরীণ সার্ভার ত্রুটি",
@@ -248,6 +250,8 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     DOCUMENT_SCOPE_FORBIDDEN: "এই কর্মচারী বা আবেদনকারীর নথি আপনি পরিচালনা করতে পারবেন না",
     CLOUDINARY_NOT_CONFIGURED: "ফাইল স্টোরেজ কনফিগার করা হয়নি",
     CLOUDINARY_ERROR: "ফাইল স্টোরেজ প্রদানকারীর অনুরোধ ব্যর্থ হয়েছে",
+    NOTIFICATION_NOT_FOUND: "বিজ্ঞপ্তি পাওয়া যায়নি",
+    AUDIT_LOG_NOT_FOUND: "অডিট লগ পাওয়া যায়নি",
   },
   hi: {
     INTERNAL_ERROR: "आंतरिक सर्वर त्रुटि",
@@ -370,6 +374,8 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     DOCUMENT_SCOPE_FORBIDDEN: "आप इस कर्मचारी या आवेदक के दस्तावेज़ प्रबंधित नहीं कर सकते",
     CLOUDINARY_NOT_CONFIGURED: "फ़ाइल स्टोरेज कॉन्फ़िगर नहीं है",
     CLOUDINARY_ERROR: "फ़ाइल स्टोरेज प्रदाता का अनुरोध विफल रहा",
+    NOTIFICATION_NOT_FOUND: "अधिसूचना नहीं मिली",
+    AUDIT_LOG_NOT_FOUND: "ऑडिट लॉग नहीं मिला",
   },
 };
 
