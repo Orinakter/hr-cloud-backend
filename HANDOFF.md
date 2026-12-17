@@ -1,24 +1,31 @@
 ﻿# HANDOFF.md
 
 ## Current status
-- Phase: Phase 2 — Core HR (T-013 DONE); next T-014
-- Latest commit: pending T-013 commit
-- Verification: T-013 `typecheck`, `lint`, `npx vitest run tests/recruitment.test.ts` — 3/3 passing.
+- Phase: Phase 2 — Core HR (T-014 DONE); next T-015
+- Latest commit: pending T-014 commit
+- Verification: T-014 `typecheck`, `lint`, `npx vitest run tests/performance.test.ts` — 6/6 passing.
 
 ## Completed work
-- T-001..T-013 done. T-013 adds:
-  - Recruitment `/api/v1/recruitment/*` gated by `requireFeature("recruitment")` (Free/Starter denied with `FEATURE_NOT_AVAILABLE`).
-  - Job openings (`/jobs`, `RECRUITMENT_READ`/`RECRUITMENT_MANAGE`): paginated list with search/status/employment type/department/designation filters; detail; create/update/delete; validates department and designation belong to org; salary range validation; `CLOSED` jobs cannot receive applicants; delete blocked while applicants exist (`JOB_OPENING_IN_USE`); audit logs.
-  - Applicants (`/applicants`): create (unique email per job, `APPLICANT_EMAIL_TAKEN`; job must exist and not be CLOSED), list with job/stage/source/search filters and sorting, detail, update (duplicate email check), stage change, delete (blocked when documents attached `APPLICANT_HAS_DOCUMENTS`).
-  - Stage transitions enforced strictly: `APPLIED→SCREENING|REJECTED`, `SCREENING→INTERVIEW|REJECTED`, `INTERVIEW→OFFER|REJECTED`, `OFFER→HIRED|REJECTED`; `HIRED`/`REJECTED` terminal; invalid/same transitions 409 `APPLICANT_INVALID_STAGE_TRANSITION`; stage notes appended; `hiredAt` set on HIRED.
-  - Funnel `GET /jobs/:id/funnel` (`RECRUITMENT_READ`): stage counts, total applicants, hiredCount, openVacancies (clamped ≥0).
-  - Localized recruitment error codes in en/bn/hi.
+- T-001..T-014 done. T-014 adds:
+  - Performance `/api/v1/performance/*` gated by `requireFeature("performance")` (Free/Starter denied with `FEATURE_NOT_AVAILABLE`).
+  - Performance reviews (`/reviews`, `PERFORMANCE_READ`/`PERFORMANCE_MANAGE`):
+    - Create (reviewer defaults to actor), update and delete drafts, submit (DRAFT→SUBMITTED with submittedAt), complete (SUBMITTED→COMPLETED with completedAt); invalid transitions/edit/delete states 409 `PERFORMANCE_REVIEW_INVALID_STATE`.
+    - List with employee/department/cycle/status/year filters, sorting, pagination; detail.
+    - Manager/department scope via `buildScopedEmployeeWhere` and `resolveEmployeeInScope`; out-of-scope management returns 403 `PERFORMANCE_SCOPE_FORBIDDEN`, scoped reads hide records (404).
+    - `GET /reviews/me` (`PERFORMANCE_SELF`): own SUBMITTED/COMPLETED reviews only; `GET /reviews/:id`: employees see own non-draft, managers see scoped, admins/HR see all.
+  - Goals (`/goals`, `PERFORMANCE_READ`/`PERFORMANCE_MANAGE`):
+    - Create/update/delete within scope; progress 0–100; status derived from progress (0 NOT_STARTED, 1–99 IN_PROGRESS, 100 COMPLETED); setting COMPLETED forces 100; list filters employee/department/status/search; detail.
+    - `GET /goals/me` (`PERFORMANCE_SELF`); `PATCH /goals/:id/progress` (`PERFORMANCE_SELF`) strictly own goals only (foreign goal 404 `PERFORMANCE_GOAL_NOT_FOUND`); cancelled goals cannot be progress-updated (409 `PERFORMANCE_GOAL_INVALID_STATE`).
+  - Feedback (`/feedback`, `PERFORMANCE_READ`/`PERFORMANCE_MANAGE`):
+    - Create/update/delete within scope with optional reviewId validated against the same employee; list filters employee/department/review/type; detail.
+    - `GET /feedback/me` (`PERFORMANCE_SELF`) shows feedback received by own employee; `GET /feedback/:id` allows own feedback or scoped read.
+  - Localized performance error codes in en/bn/hi.
 
 ## Next task
-- T-014: Performance: reviews, goals/progress, feedback; manager/self scopes; `performance` feature gate (`src/modules/performance/*`). Review lifecycle; employee updates own goal progress only; dept manager scope; feature gate; tests.
+- T-015: Cloudinary documents: Multer validation, magic-byte/MIME/ext checks, private/public delivery, signed download, replace/delete cleanup, storage limit, avatar update (`src/modules/documents/*`, `src/lib/cloudinary.ts`). Invalid type/size rejected; storage limit enforced; private doc not exposed publicly; signed download authorized; delete cleans Cloudinary; tests (mocked) + real upload check.
 
 ## Key decisions
-- Job openings are not soft-deleted; deletion is blocked while applicants exist to preserve recruitment history.
-- Applicant stage progression is strictly linear with rejection allowed from any non-terminal stage; terminal states cannot change.
-- Funnel metrics derive from applicant stage groupBy scoped by organization and job opening.
-- Route ordering: `/jobs/:id/funnel` registered before `/jobs/:id`; `/applicants/:id/stage` before generic routes as needed.
+- All performance read/write endpoints resolve employee scope through shared `performance.scope.ts`; employees lack `PERFORMANCE_READ` and therefore only access self endpoints/detail by ownership.
+- Manager scope includes self, direct reports (`managerId`), and same department (same semantics as employee scope elsewhere).
+- Review lifecycle is strictly DRAFT→SUBMITTED→COMPLETED; only DRAFT is editable/deletable.
+- Goal status is derived from progress unless explicitly set; employee progress endpoint disallows cancelled goals.

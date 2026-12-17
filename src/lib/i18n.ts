@@ -114,6 +114,12 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     APPLICANT_EMAIL_TAKEN: "An applicant with this email already exists for this job",
     APPLICANT_INVALID_STAGE_TRANSITION: "This applicant stage transition is not allowed",
     APPLICANT_HAS_DOCUMENTS: "Applicant cannot be deleted while documents are attached",
+    PERFORMANCE_REVIEW_NOT_FOUND: "Performance review not found",
+    PERFORMANCE_REVIEW_INVALID_STATE: "This action is not allowed for the current review status",
+    PERFORMANCE_GOAL_NOT_FOUND: "Goal not found",
+    PERFORMANCE_GOAL_INVALID_STATE: "Cancelled goals cannot be updated",
+    PERFORMANCE_FEEDBACK_NOT_FOUND: "Feedback not found",
+    PERFORMANCE_SCOPE_FORBIDDEN: "You cannot manage performance records for this employee",
   },
   bn: {
     INTERNAL_ERROR: "অভ্যন্তরীণ সার্ভার ত্রুটি",
@@ -224,6 +230,12 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     APPLICANT_EMAIL_TAKEN: "এই চাকরির জন্য এই ইমেলে একজন আবেদনকারী ইতিমধ্যে বিদ্যমান",
     APPLICANT_INVALID_STAGE_TRANSITION: "আবেদনকারীর এই ধাপ পরিবর্তন অনুমোদিত নয়",
     APPLICANT_HAS_DOCUMENTS: "নথি সংযুক্ত থাকায় আবেদনকারীকে মুছে ফেলা যাবে না",
+    PERFORMANCE_REVIEW_NOT_FOUND: "কর্মদক্ষতা পর্যালোচনা পাওয়া যায়নি",
+    PERFORMANCE_REVIEW_INVALID_STATE: "বর্তমান পর্যালোচনা অবস্থায় এই কাজটি অনুমোদিত নয়",
+    PERFORMANCE_GOAL_NOT_FOUND: "লক্ষ্য পাওয়া যায়নি",
+    PERFORMANCE_GOAL_INVALID_STATE: "বাতিল করা লক্ষ্য হালনাগাদ করা যাবে না",
+    PERFORMANCE_FEEDBACK_NOT_FOUND: "মতামত পাওয়া যায়নি",
+    PERFORMANCE_SCOPE_FORBIDDEN: "এই কর্মচারীর কর্মদক্ষতা রেকর্ড আপনি পরিচালনা করতে পারবেন না",
   },
   hi: {
     INTERNAL_ERROR: "आंतरिक सर्वर त्रुटि",
@@ -334,6 +346,12 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     APPLICANT_EMAIL_TAKEN: "इस नौकरी के लिए इस ईमेल वाला आवेदक पहले से मौजूद है",
     APPLICANT_INVALID_STAGE_TRANSITION: "आवेदक का यह चरण परिवर्तन अनुमत नहीं है",
     APPLICANT_HAS_DOCUMENTS: "दस्तावेज़ संलग्न होने के कारण आवेदक को हटाया नहीं जा सकता",
+    PERFORMANCE_REVIEW_NOT_FOUND: "प्रदर्शन समीक्षा नहीं मिली",
+    PERFORMANCE_REVIEW_INVALID_STATE: "वर्तमान समीक्षा स्थिति में यह कार्रवाई अनुमत नहीं है",
+    PERFORMANCE_GOAL_NOT_FOUND: "लक्ष्य नहीं मिला",
+    PERFORMANCE_GOAL_INVALID_STATE: "रद्द किए गए लक्ष्य अपडेट नहीं किए जा सकते",
+    PERFORMANCE_FEEDBACK_NOT_FOUND: "प्रतिक्रिया नहीं मिली",
+    PERFORMANCE_SCOPE_FORBIDDEN: "आप इस कर्मचारी के प्रदर्शन रिकॉर्ड प्रबंधित नहीं कर सकते",
   },
 };
 
