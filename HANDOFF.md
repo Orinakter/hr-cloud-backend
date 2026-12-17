@@ -1,18 +1,16 @@
 ﻿# HANDOFF.md
 
 ## Current status
-- Phase: Phase 1 — Identity (T-005 DONE); next T-006
-- Latest commit: `TBD` (T-005)
-- Verification: `npm run typecheck`, `npm run lint`, `npm test` — 15/15 passing (health, auth core, permission matrix, email verification, password reset single-use + session revocation, sessions list/revoke, Google OAuth state + linking mocks).
+- Phase: Phase 1 — Identity & Org (T-006 DONE); next T-007
+- Latest commit: `f5bbb0a feat(auth): add google oauth email verification password reset and sessions`; T-006 commit follow-up
+- Verification: `npm run typecheck`, `npm run lint`, `npm test` — 20/20 passing (adds org profile/settings CRUD, invite, users list/filter, tenant isolation, self/last-admin guards, session revocation on deactivate, locale persistence + localized errors en/bn/hi).
 
 ## Completed work
-- T-001 docs baseline, T-002 scaffold, T-003 Prisma 7.10.1 schema/migration/seed.
-- T-004 auth core: register/login/refresh rotation + reuse detection/logout/me, Argon2id, JWT, cookies, RBAC, audit.
-- T-005: Google OAuth (`GET /auth/google` state + HttpOnly `oauthState` cookie, `POST /auth/google/callback`, `GET /auth/google/callback` redirect), verified-email safe account linking and org bootstrap for new Google users; single-use hashed email verification and password reset tokens (password reset revokes all sessions); session listing/revocation by family; optional SMTP mail with non-prod logging; `AUTH_DEV_EXPOSE_TOKENS` only non-prod.
+- T-001..T-006 done: docs, scaffold, Prisma 7 schema/seed, auth core, OAuth/verification/reset/sessions, org profile/settings + user management + i18n (`src/lib/i18n.ts`, error handler localizes by `req.auth.locale`, `x-locale`, or `Accept-Language`).
 
 ## Next task
-- T-006: Organization profile/settings, users list/invite/update role/deactivate, locale preference, localized error messages (`en`/`bn`/`hi`).
+- T-007: Subscription config & entitlements: platform plan/price CRUD, effective plan resolution (ACTIVE/TRIALING, PAST_DUE 7-day grace, fallback FREE), feature guard middleware, employee/storage/admin-seat limit helpers (transactional enforcement), Free plan default.
 
 ## Key decisions
-- Auth tokens: short-lived HS256 access JWT (Bearer and HttpOnly cookie path `/api/v1`), opaque 48-byte refresh token in HttpOnly cookie path `/api/v1/auth`, hashed SHA-256 in DB with family rotation. Google OAuth uses `GOOGLE_REDIRECT_URI`; supports both SPA code/state exchange and backend redirect.
-- `requireAuth` re-reads user from DB each request so deactivation/role changes take effect immediately.
+- Org users: invited users get a 7-day password-set token (PASSWORD_RESET type) and email; admins cannot deactivate/demote themselves; at least one active admin (COMPANY_ADMIN/HR_MANAGER) must remain. Admin seat roles = COMPANY_ADMIN + HR_MANAGER.
+- Error messages localized from stable `code` catalog; unknown codes fall back to English AppError message.

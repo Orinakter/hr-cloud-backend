@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError } from "zod";
 import { env } from "../config/env.js";
 import { AppError } from "../lib/errors.js";
+import { getLocalizedMessage, getRequestLocale } from "../lib/i18n.js";
 import { logger } from "../lib/logger.js";
 
 interface PrismaLikeError {
@@ -24,7 +25,11 @@ export const notFoundHandler: RequestHandler = (req, res) => {
     success: false,
     statusCode: 404,
     code: "ROUTE_NOT_FOUND",
-    message: `Route ${req.method} ${req.originalUrl} not found`,
+    message: getLocalizedMessage(
+      "ROUTE_NOT_FOUND",
+      getRequestLocale(req),
+      `Route ${req.method} ${req.originalUrl} not found`,
+    ),
     requestId: req.requestId,
   });
 };
@@ -101,14 +106,16 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, _nex
     logger.warn({ code, requestId: req.requestId, details }, "Request rejected");
   }
 
+  const rawMessage =
+    statusCode >= 500 && env.NODE_ENV === "production" && !(error instanceof AppError)
+      ? "Internal server error"
+      : message;
+  const localizedMessage = getLocalizedMessage(code, getRequestLocale(req), rawMessage);
   const body: Record<string, unknown> = {
     success: false,
     statusCode,
     code,
-    message:
-      statusCode >= 500 && env.NODE_ENV === "production" && !(error instanceof AppError)
-        ? "Internal server error"
-        : message,
+    message: localizedMessage,
     requestId: req.requestId,
   };
   if (details !== undefined) body.errors = details;

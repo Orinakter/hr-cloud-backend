@@ -55,6 +55,21 @@ export async function sendVerificationEmail(to: string, name: string, token: str
   });
 }
 
+export async function sendInvitationEmail(
+  to: string,
+  name: string,
+  organizationName: string,
+  token: string,
+): Promise<void> {
+  const link = `${env.FRONTEND_URL.replace(/\/$/, "")}/reset-password?token=${encodeURIComponent(token)}&invited=1`;
+  await deliver({
+    to,
+    subject: `You are invited to ${organizationName} on HR Cloud`,
+    text: `Hi ${name}, you have been invited to join ${organizationName} on HR Cloud. Set your password: ${link}`,
+    html: `<p>Hi ${name},</p><p>You have been invited to join <strong>${organizationName}</strong> on HR Cloud.</p><p><a href="${link}">Set your password</a></p>`,
+  });
+}
+
 export async function sendPasswordResetEmail(to: string, name: string, token: string): Promise<void> {
   const link = `${env.FRONTEND_URL.replace(/\/$/, "")}/reset-password?token=${encodeURIComponent(token)}`;
   await deliver({
