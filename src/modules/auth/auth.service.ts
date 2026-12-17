@@ -1,13 +1,17 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { env } from "../../config/env.js";
 import { getPermissionsForRole } from "../../config/permissions.js";
 import { AppError, conflict, unauthorized } from "../../lib/errors.js";
 import { writeAuditLog } from "../../lib/audit.js";
+import { generateOpaqueToken, hashToken } from "../../lib/crypto.js";
 import { signAccessToken } from "../../lib/jwt.js";
+import { logger } from "../../lib/logger.js";
+import { sendVerificationEmail } from "../../lib/mail.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import { runTransaction } from "../../lib/transaction.js";
 import { createOrganizationWithAdmin } from "../organizations/organization-bootstrap.service.js";
+import { createAuthToken, EMAIL_VERIFICATION_TTL_MS } from "./auth-account.service.js";
 import type { AuthContext, AuthTokens, PublicUser, RequestMeta, UserWithEmployee } from "./auth.interface.js";
 import { toPublicUser } from "./auth.interface.js";
 import type { LoginInput, RegisterInput } from "./auth.validation.js";
@@ -15,14 +19,10 @@ import type { LoginInput, RegisterInput } from "./auth.validation.js";
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
 
-function hashToken(rawToken: string): string {
-  return createHash("sha256").update(rawToken).digest("hex");
-}
-
-function generateRefreshToken(): { rawToken: string; tokenHash: string; expiresAt: Date } {
-  const rawToken = randomBytes(48).toString("base64url");
+export function generateRefreshTokenPair(): { rawToken: string; tokenHash: string; expiresAt: Date } {
+  const { rawToken, tokenHash } = generateOpaqueToken(48);
   const expiresAt = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
-  return { rawToken, tokenHash: hashToken(rawToken), expiresAt };
+  return { rawToken, tokenHash, expiresAt };
 }
 
 async function revokeFamily(userId: string, familyId: string): Promise<void> {
@@ -32,7 +32,7 @@ async function revokeFamily(userId: string, familyId: string): Promise<void> {
   });
 }
 
-async function issueAccessToken(user: Pick<UserWithEmployee, "id" | "organizationId" | "role">): Promise<AuthTokens> {
+export async function issueAccessToken(user: Pick<UserWithEmployee, "id" | "organizationId" | "role">): Promise<AuthTokens> {
   const { token, expiresInSeconds } = await signAccessToken({
     userId: user.id,
     organizationId: user.organizationId,
@@ -46,11 +46,12 @@ export interface AuthResult {
   tokens: AuthTokens;
   refreshToken: string;
   organization?: { id: string; name: string; slug: string };
+  devEmailVerificationToken?: string;
 }
 
 export async function register(input: RegisterInput, meta: RequestMeta): Promise<AuthResult> {
   const passwordHash = await hashPassword(input.password);
-  const { rawToken, tokenHash, expiresAt } = generateRefreshToken();
+  const { rawToken, tokenHash, expiresAt } = generateRefreshTokenPair();
   const familyId = randomUUID();
 
   const result = await runTransaction(async (tx) => {
@@ -75,6 +76,7 @@ export async function register(input: RegisterInput, meta: RequestMeta): Promise
         userAgent: meta.userAgent,
       },
     });
+    const verificationToken = await createAuthToken(tx, user.id, "EMAIL_VERIFICATION", EMAIL_VERIFICATION_TTL_MS);
     await writeAuditLog(tx, {
       organizationId: organization.id,
       actorUserId: user.id,
@@ -85,8 +87,14 @@ export async function register(input: RegisterInput, meta: RequestMeta): Promise
       ip: meta.ip,
       userAgent: meta.userAgent,
     });
-    return { organization, user };
+    return { organization, user, verificationToken };
   });
+
+  try {
+    await sendVerificationEmail(result.user.email, result.user.name, result.verificationToken);
+  } catch (error) {
+    logger.warn({ err: error, userId: result.user.id }, "Could not send verification email during registration");
+  }
 
   const tokens = await issueAccessToken(result.user);
   return {
@@ -94,6 +102,7 @@ export async function register(input: RegisterInput, meta: RequestMeta): Promise
     tokens,
     refreshToken: rawToken,
     organization: { id: result.organization.id, name: result.organization.name, slug: result.organization.slug },
+    ...(env.AUTH_DEV_EXPOSE_TOKENS ? { devEmailVerificationToken: result.verificationToken } : {}),
   };
 }
 
@@ -130,7 +139,7 @@ export async function login(input: LoginInput, meta: RequestMeta): Promise<AuthR
     throw unauthorized("AUTH_INVALID_CREDENTIALS", "Invalid email or password");
   }
 
-  const { rawToken, tokenHash, expiresAt } = generateRefreshToken();
+  const { rawToken, tokenHash, expiresAt } = generateRefreshTokenPair();
   const familyId = randomUUID();
 
   await runTransaction(async (tx) => {
@@ -188,7 +197,7 @@ export async function refreshSession(rawRefreshToken: string | undefined, meta: 
     throw unauthorized("AUTH_ACCOUNT_DISABLED", "This account has been deactivated");
   }
 
-  const next = generateRefreshToken();
+  const next = generateRefreshTokenPair();
   const newTokenId = randomUUID();
   const rotated = await runTransaction(async (tx) => {
     const updated = await tx.refreshToken.updateMany({
