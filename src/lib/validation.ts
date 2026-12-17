@@ -7,6 +7,17 @@ export const dateOnlySchema = z
   .refine(isDateOnlyString, "Expected a valid date in YYYY-MM-DD format")
   .transform((value) => parseDateOnly(value));
 
+export const timeOfDaySchema = z
+  .string()
+  .trim()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected time in HH:mm 24-hour format");
+
+export const isoTimestampSchema = z
+  .string()
+  .trim()
+  .refine((value) => !Number.isNaN(Date.parse(value)), "Expected an ISO 8601 timestamp")
+  .transform((value) => new Date(value));
+
 export const optionalNullableTextSchema = (maxLength: number) =>
   z
     .string()
