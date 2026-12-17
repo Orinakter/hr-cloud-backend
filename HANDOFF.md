@@ -1,27 +1,32 @@
 ﻿# HANDOFF.md
 
 ## Current status
-- Phase: Phase 2 — Core HR (T-010 DONE); next T-011
-- Latest commit: pending T-010 commit
-- Verification: T-010 `typecheck`, `lint`, `npx vitest run tests/attendance.test.ts` — 3/3 passing.
+- Phase: Phase 2 — Core HR (T-011 DONE); next T-012
+- Latest commit: pending T-011 commit
+- Verification: T-011 `typecheck`, `lint`, `npx vitest run tests/leave.test.ts` — 4/4 passing.
 
 ## Completed work
-- T-001..T-010 done. T-010 adds:
-  - Shifts `/api/v1/shifts` (feature `attendance`, `SHIFT_READ`/`SHIFT_MANAGE`): paginated/search/filter list, detail, create/update/delete; `HH:mm` validation; unique name (`SHIFT_NAME_TAKEN`); delete blocked while employees assigned (`SHIFT_IN_USE`); sorted unique `workingDays` (0-6).
-  - Holidays `/api/v1/holidays` (feature `attendance`, `HOLIDAY_READ`/`HOLIDAY_MANAGE`): list with year/from/to/search/sort/pagination, detail, CRUD; duplicate org+name+date rejected (`HOLIDAY_EXISTS`).
-  - Attendance `/api/v1/attendance` (feature `attendance`):
-    - `POST /check-in`, `POST /check-out` (`ATTENDANCE_SELF`): self employee profile required; org timezone used for local date/time (`OrganizationSetting.timezone`); duplicate check-in/out rejected; late minutes = local check-in minus shift start minus grace on shift working days; worked minutes = elapsed minus shift break; status `LATE` when late else `PRESENT`.
-    - `GET /me` (`ATTENDANCE_SELF`) own records; `GET /`, `GET /:id`, `GET /summary` (`ATTENDANCE_READ`) with employee scope (`src/lib/scope.ts` — dept manager sees self + reports + same dept); list filters date/from/to/employee/department/status.
-    - `POST /mark` upsert by org+employee+date (`ATTENDANCE_MANAGE`): manual status, check-in/out times, shift override, notes; non-working statuses (`ABSENT`, `ON_LEAVE`, `HOLIDAY`) clear times; invalid ranges rejected (`ATTENDANCE_INVALID_TIME_RANGE`).
-    - `PATCH /:id`, `DELETE /:id` (`ATTENDANCE_MANAGE`) recompute minutes/status and audit.
-    - Summary returns totals + per-employee buckets (present/absent/late/halfDay/onLeave/holiday, workedMinutes, lateMinutes) within max 366-day range, respecting scope.
-  - `src/lib/date.ts`: `getZonedDateParts`, `parseTimeToMinutes`, `dayOfWeekForDateOnly`, `eachDateInRange`, `addUtcMonths`; `timeOfDaySchema`, `isoTimestampSchema` in validation.
-  - New localized codes for shifts/holidays/attendance.
+- T-001..T-011 done. T-011 adds:
+  - Leave types `/api/v1/leave/types` (`leave` feature, `LEAVE_TYPE_READ`/`LEAVE_TYPE_MANAGE`): paginated list/search/active filter, detail, CRUD; unique code/name per org (`LEAVE_TYPE_CODE_TAKEN`, `LEAVE_TYPE_NAME_TAKEN`); delete blocked while requests reference (`LEAVE_TYPE_IN_USE`).
+  - Balances `/api/v1/leave/balances`:
+    - `POST /initialize` (`LEAVE_BALANCE_MANAGE`) idempotently creates balances for all active employees and leave types from each type's `defaultAnnualDays` (`skipDuplicates`).
+    - `GET /` (`LEAVE_READ`) filters year/employee/leaveType; `GET /me` (`LEAVE_SELF`) own balances.
+    - `POST /` (`LEAVE_BALANCE_MANAGE`) upserts allocated days; rejects allocation below used days (`LEAVE_BALANCE_BELOW_USED`).
+  - Leave requests `/api/v1/leave/requests`:
+    - `POST /` (`LEAVE_APPLY`): validates non-crossing same-year range, counts working days from `OrganizationSetting.workingDays` (default Mon–Fri) excluding org holidays; rejects empty working-day range (`LEAVE_NO_WORKING_DAYS`), overlapping pending/approved requests (`LEAVE_OVERLAP`), missing/insufficient balance where required.
+    - Selects first active `LEAVE` approval workflow when org has `workflows` feature; otherwise single-step manager/admin/HR approval. Leave types with `requiresApproval=false` auto-approve and deduct balance immediately.
+    - `GET /` (`LEAVE_READ`) scoped list via `buildEmployeeScopeWhere` with status/type/employee/date filters; `GET /me` (`LEAVE_SELF`); `GET /:id` scoped detail.
+    - `POST /:id/approve` and `/reject` (`LEAVE_APPROVE`): multi-step workflow enforces current step role (`LEAVE_STEP_NOT_AUTHORIZED`), department manager must manage applicant; final approval locks balance row `FOR UPDATE` and deducts atomically; notifications emitted to employee/approvers.
+    - `POST /:id/cancel` (`LEAVE_APPLY`): owner or `LEAVE_MANAGE`; only pending/approved; releases deducted balance on approved cancellation (`LEAVE_REQUEST_NOT_CANCELABLE`).
+    - Pending/approved status guard for reviews (`LEAVE_REQUEST_NOT_PENDING`); audit logs for requests/types/balances/workflows.
+  - Workflows `/api/v1/workflows` (`workflows` feature, `WORKFLOW_READ`/`WORKFLOW_MANAGE`): CRUD for `ApprovalWorkflow` with steps (`DEPARTMENT_MANAGER`/`HR_MANAGER`/`COMPANY_ADMIN`, 1–5 steps), unique name (`WORKFLOW_NAME_TAKEN`), delete blocked when leave requests reference it (`WORKFLOW_IN_USE`), audit logs.
+  - Localized error codes for leave/workflow in en/bn/hi.
 
 ## Next task
-- T-011: Leave: types, balances, requests with working-day calc, approve/reject/cancel, balance transactions, multi-step workflow config (feature gated) (`src/modules/leave/*`, `src/modules/workflows/*`).
+- T-012: Payroll: salary components, employee salary, payroll runs/payslips, processing/payment, summaries; `payroll` feature gate (`src/modules/payroll/*`). Free/Starter denied; run computes gross/deductions/net correctly from components; duplicate period blocked; own payslips only; tests.
 
 ## Key decisions
-- Attendance dates are stored as UTC midnight date-only values derived from the organization's configured timezone; check-in/out timestamps remain UTC instants.
-- Late/worked calculations use shift start time, grace minutes, break minutes in organization local time; manual marks can override shift per record.
-- Everything attendance-related is gated by the `attendance` feature (Free plan includes it); `ATTENDANCE_SELF`, `ATTENDANCE_READ`, `ATTENDANCE_MANAGE` separate self vs management operations.
+- Balance ledger is represented by atomic `LeaveBalance` `usedDays` updates under `SELECT ... FOR UPDATE` inside transactions plus audit logs; cancellation restores used days clamped at zero.
+- Leave day calculation uses org working days + holidays; requests cannot cross calendar years; pending requests do not reserve balance, deduction happens atomically at final approval (or immediately for auto-approved types).
+- Multi-step approval workflow is only used when the org's plan includes `workflows` (Growth+); Free/Starter get single-step approval. The workflow's first active LEAVE workflow applies to all leave requests.
+- Workflow step approval requires exact role match (including COMPANY_ADMIN cannot substitute for an HR_MANAGER step).
