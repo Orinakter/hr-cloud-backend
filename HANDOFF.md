@@ -2,7 +2,7 @@
 
 ## Current status
 - Phase: Phase 3 — Engagement & Insight (T-017 DONE); next T-018
-- Latest commit: `f3e9477` (T-017)
+- Latest commit: `517c486` (T-017)
 - Verification: T-017 `npm run typecheck`, `npm run lint`, `npm run build`, `npx vitest run tests/analytics-reports.test.ts` — 4/4 passing.
 
 ## Completed work
