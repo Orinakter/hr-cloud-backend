@@ -11,13 +11,13 @@ Production dependencies:
 - `zod@4.6.7`, `dotenv@18.0.10`, `jose@6.3.1`, `argon2@0.45.3`
 - `stripe@23.3.0`, `cloudinary@2.12.0`, `multer@2.5.0`, `file-type@22.3.0`, `nodemailer@10.6.7`
 - `pino@10.4.0`, `pino-http@11.0.0`
-Dev dependencies: `prisma@7.10.1`, `typescript@5.9.3`, `tsx@4.23.16`, `vitest@5.1.2`, `supertest@7.3.2`, `eslint@10.17.0`, `@eslint/js@10.0.1`, `typescript-eslint@8.76.0`, `globals@17.15.0`, `@types/node@26.6.12`, `@types/express@5.0.6`, `@types/cors@2.8.19`, `@types/cookie-parser@1.4.10`, `@types/multer@2.3.0`, `@types/supertest@7.2.1`, `@types/pg@8.23.1`, `swagger-parser@10.0.3` (or equivalent) — exact versions in `package.json`.
+Dev dependencies: `prisma@7.10.1`, `typescript@5.9.3`, `tsx@4.23.16`, `vitest@5.1.2`, `supertest@7.3.2`, `eslint@10.17.0`, `@eslint/js@10.0.1`, `typescript-eslint@8.76.0`, `globals@17.15.0`, `@types/node@26.6.12`, `@types/express@5.0.6`, `@types/cors@2.8.19`, `@types/cookie-parser@1.4.10`, `@types/multer@2.3.0`, `@types/supertest@7.2.1`, `@types/pg@8.23.1`, `@seriousme/openapi-schema-validator@2.12.0` — exact versions in `package.json`.
 
 ## Folder structure
 ```
 prisma/                 schema.prisma, migrations/, seed.ts
 prisma7.config.ts       Prisma 7.10+ CLI config (schema, migrations, seed, DATABASE URL)
-scripts/                stripe-sync.ts, build-openapi.ts, validate-openapi.ts, env helpers
+scripts/                stripe-sync.ts, build-openapi.ts, validate-openapi.ts, openapi/ (helpers, components, routes)
 src/
   config/               env.ts (zod validation), constants, permissions
   generated/prisma/     generated Prisma client (custom output; gitignored/regenerated)
@@ -84,4 +84,4 @@ npm run openapi:build; npm run openapi:validate
 - Success envelope: `{ success: true, statusCode, message, code?, data, meta? }`. Error envelope: `{ success: false, statusCode, message, code, errors?, requestId? }`.
 - Auth: send `Authorization: Bearer <accessToken>`; refresh via `POST /auth/refresh` with credentials/cookie; cookies `accessToken` (optional HttpOnly) and `refreshToken` (HttpOnly, path `/api/v1/auth`). Frontend must call `fetch` with `credentials: 'include'` for auth/billing/upload requests and never store refresh tokens.
 - Pagination: `page` (1-based, default 1), `limit` (default 20, max 100), response `meta: { page, limit, total, totalPages }`. Sorting `sortBy`/`sortOrder=asc|desc` on allowed fields. Dates `YYYY-MM-DD` for date filters/body dates, ISO-8601 for timestamps. IDs are strings. Tenant/role/plan come from token, never request body.
-- Uploads: `multipart/form-data` field `file`; max 10 MB default; allowed image/PDF/DOC/DOCX types; plan storage enforced server-side. Webhooks: `POST /webhooks/stripe` raw JSON body with `stripe-signature`, verified server-side, idempotent.
+- Uploads: `multipart/form-data` field `file`; max 10 MB default; allowed image/PDF/DOC/DOCX types; plan storage enforced server-side. Webhooks: `POST /api/v1/webhooks/stripe` raw JSON body with `stripe-signature`, verified server-side, idempotent.

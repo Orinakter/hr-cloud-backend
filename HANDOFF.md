@@ -1,29 +1,25 @@
 ﻿# HANDOFF.md
 
 ## Current status
-- Phase: Phase 3 — Engagement & Insight (T-017 DONE); next T-018
-- Latest commit: `517c486` (T-017)
-- Verification: T-017 `npm run typecheck`, `npm run lint`, `npm run build`, `npx vitest run tests/analytics-reports.test.ts` — 4/4 passing.
+- Phase: Phase 3 - Engagement & Insight (T-018 DONE); next T-019
+- Latest commit: `PENDING` (T-018)
+- Verification: T-018 `npm run openapi:build` (179 operations, 182 schemas), `npm run openapi:validate` (OpenAPI 3.1 schema validation passed; 179 implemented routes documented, 0 missing, 0 extra), `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Completed work
-- T-001..T-017 done. T-017 adds:
-  - Shared reporting helpers in `src/lib/reporting.ts` (org timezone, inclusive UTC date ranges defaulting to month-to-date, 366-day max, month buckets, percentage helpers) and date-range validation helpers in `src/lib/validation.ts`.
-  - Analytics module `/api/v1/analytics/*` (`requireAuth`, `requireOrganization`, feature gated, tenant scoped):
-    - `GET /analytics/dashboard` (`basic_reports` + `ANALYTICS_VIEW`): headcount snapshot (total/active-on-date/by-status/new hires/exits this month), today's attendance metrics (rates from scheduled records), pending leave requests, plus optional `payrollCurrentMonth`, `performance`, `openJobOpenings`/`totalApplicants` sections gated by both plan feature and role permission. Employee-scoped for department managers.
-    - Advanced endpoints (`advanced_analytics` + `ANALYTICS_ADVANCED`, plus module feature): `GET /analytics/advanced/headcount-growth`, `/attendance`, `/leave`, `/payroll`, `/recruitment`, `/performance`; all accept optional `from`/`to` (`YYYY-MM-DD`). Attendance/leave accept `departmentId`; leave accepts `year`.
-    - Stats: monthly growth series/opening/closing hires-exits; attendance totals/byDepartment/byDay with `attendanceRate`, `absenceRate`, `punctualityRate`; leave request counts plus per-type allocation utilization and approved days by department; payroll monthly cost series and non-cancelled totals; recruitment stages/by-opening funnel/hire rate/average time-to-hire; performance review/goal/feedback aggregates.
-  - Reports module `/api/v1/reports/*` (`basic_reports` + `REPORTS_VIEW`): `GET /reports/headcount` (as-of snapshot grouped by status/type/department/designation), `GET /reports/attendance`, `GET /reports/leave` (attendance/leave reuse the analytics services).
-  - Added localized `REPORTING_INVALID_DATE_RANGE` (en/bn/hi).
-  - Tests in `tests/analytics-reports.test.ts` cover Starter basic/dashboard access vs advanced denial, Business advanced aggregates, entitlement gating of optional dashboard sections, role/department scope, tenant isolation, permission/401/403, validation and max-range errors.
-- Changed files: `src/lib/reporting.ts`, `src/lib/validation.ts`, `src/lib/i18n.ts`, `src/routes/index.ts`, `src/modules/analytics/*`, `src/modules/reports/*`, `tests/analytics-reports.test.ts`, `ROADMAP.md`, `HANDOFF.md`.
-- Note: `api.json` does not exist yet; T-018 owns the full OpenAPI contract. T-017 endpoints must be included there.
+- T-001..T-018 done. T-018 adds:
+  - Generated `api.json` (OpenAPI 3.1.0) covering all 179 implemented routes: every `/api/v1` module plus root `/health`, `/ready` and `POST /api/v1/webhooks/stripe`.
+  - Reusable component schemas for the success/error envelopes and pagination, auth, organizations, users, plans/prices, subscriptions, billing, departments, designations, employees/history, shifts, holidays, attendance, leave types/balances/requests, workflows, salary components/salaries/payroll runs/payslips, recruitment jobs/applicants/funnel, performance reviews/goals/feedback, documents/upload forms/signed links/avatar, notifications, audit logs, analytics/reports/dashboard, and platform admin views.
+  - Operation-level `security` using `bearerAuth`, `cookieAuth` and `refreshTokenCookie`, explicit public routes (`security: []`), request/response examples, wrapped success/error schemas, shared error responses (`components.responses`), `page`/`limit` pagination and count meta, multipart upload bodies, and the Stripe webhook raw JSON body + required `stripe-signature` header.
+  - `scripts/openapi/helpers.ts` (schema/parameter/response/envelope/example helpers), `scripts/openapi/components.ts` (component schemas), `scripts/openapi/routes.ts` (typed definitions of every route), `scripts/build-openapi.ts` (deterministic builder writing `api.json`), and `scripts/validate-openapi.ts` (validates `api.json` with `@seriousme/openapi-schema-validator` and compares documented methods/paths against Express routes parsed from `src/modules/**/*.route.ts`, `src/routes/index.ts` and `src/app.ts` in both directions, plus operationId/path-parameter checks).
+  - Package scripts `openapi:build` and `openapi:validate`; pinned devDependency `@seriousme/openapi-schema-validator@2.12.0`.
+- Changed files: `api.json`, `scripts/build-openapi.ts`, `scripts/validate-openapi.ts`, `scripts/openapi/helpers.ts`, `scripts/openapi/components.ts`, `scripts/openapi/routes.ts`, `package.json`, `package-lock.json`, `ROADMAP.md`, `HANDOFF.md`, `AGENT.md`.
 
 ## Next task
-- T-018: OpenAPI 3.1 contract `api.json` for every implemented endpoint (schemas, examples, errors, auth, pagination, uploads, webhooks); add `scripts/build-openapi.ts`, `scripts/validate-openapi.ts` and package scripts `openapi:build`/`openapi:validate`; `api.json` valid JSON + OpenAPI 3.1 validation passes; every route in code documented; no unimplemented endpoints listed.
+- T-019: Automated test suite: unit + integration (auth, RBAC, tenant isolation, limits, stripe webhook signature/idempotency, mocked uploads, leave/workflow/payroll critical flows); `tests/**`, `vitest.config.ts`; `npm test` passes against dev DB with isolated unique org data and cleanup; no destructive operations.
 
 ## Key decisions
-- Analytics/report date ranges use UTC date-only values inclusive; defaults are first of current month through today in the organization timezone; max 366 days.
-- Employee active on date means `dateOfJoining <= date` and (`dateOfLeaving` null or `dateOfLeaving > date`), excluding soft-deleted employees.
-- Attendance rates: attendance = (present + late + halfDay) / (records - onLeave - holiday); absence = absent / same; punctuality = (present + halfDay) / (present + late + halfDay).
-- Advanced analytics endpoints are gated by `advanced_analytics` plus the relevant module feature; `ANALYTICS_ADVANCED` is currently only held by COMPANY_ADMIN.
-- Reports/analytics scope employee data by `buildEmployeeScopeWhere`; optional dashboard sections require both plan feature and role permission.
+- `api.json` is generated from typed TypeScript definitions in `scripts/openapi/*`; do not hand-edit `api.json`. Run `npm run openapi:build` after route, validation schema, or response changes, then `npm run openapi:validate`.
+- `scripts/validate-openapi.ts` derives implemented routes from source route files and router/app mounts rather than a hardcoded list, so any new endpoint must be documented (and unimplemented documented endpoints fail validation).
+- OpenAPI server is `http://localhost:5000` with full paths carrying the `/api/v1` prefix; `/health` and `/ready` are documented at the application root.
+- Error responses are shared under `components.responses`; every operation includes a `500` response by default in addition to route-specific errors. Public routes explicitly set `security: []`.
+- Authenticated operations accept bearer access tokens or the access-token cookie; refresh uses only the `refreshToken` cookie. Optional-auth logout documents both anonymous and cookie/bearer security.
