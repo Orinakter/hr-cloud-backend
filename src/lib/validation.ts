@@ -43,3 +43,21 @@ export const passwordSchema = z
 export const pageSchema = z.coerce.number().int().min(1).optional().default(1);
 export const limitSchema = z.coerce.number().int().min(1).max(100).optional().default(20);
 export const sortOrderSchema = z.enum(["asc", "desc"]).optional().default("desc");
+
+export const dateRangeFields = {
+  from: dateOnlySchema.optional(),
+  to: dateOnlySchema.optional(),
+};
+
+export function refineDateRange(
+  value: { from?: Date; to?: Date },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.from && value.to && value.from.getTime() > value.to.getTime()) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["to"],
+      message: "End date cannot be before start date",
+    });
+  }
+}

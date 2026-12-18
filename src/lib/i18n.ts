@@ -128,6 +128,7 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     CLOUDINARY_ERROR: "File storage provider request failed",
     NOTIFICATION_NOT_FOUND: "Notification not found",
     AUDIT_LOG_NOT_FOUND: "Audit log not found",
+    REPORTING_INVALID_DATE_RANGE: "Reporting date range is not valid",
   },
   bn: {
     INTERNAL_ERROR: "অভ্যন্তরীণ সার্ভার ত্রুটি",
@@ -252,6 +253,7 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     CLOUDINARY_ERROR: "ফাইল স্টোরেজ প্রদানকারীর অনুরোধ ব্যর্থ হয়েছে",
     NOTIFICATION_NOT_FOUND: "বিজ্ঞপ্তি পাওয়া যায়নি",
     AUDIT_LOG_NOT_FOUND: "অডিট লগ পাওয়া যায়নি",
+    REPORTING_INVALID_DATE_RANGE: "রিপোর্টিং তারিখ পরিসীমা বৈধ নয়",
   },
   hi: {
     INTERNAL_ERROR: "आंतरिक सर्वर त्रुटि",
@@ -376,6 +378,7 @@ const CATALOG: Record<SupportedLocale, Record<string, string>> = {
     CLOUDINARY_ERROR: "फ़ाइल स्टोरेज प्रदाता का अनुरोध विफल रहा",
     NOTIFICATION_NOT_FOUND: "अधिसूचना नहीं मिली",
     AUDIT_LOG_NOT_FOUND: "ऑडिट लॉग नहीं मिला",
+    REPORTING_INVALID_DATE_RANGE: "रिपोर्टिंग तिथि सीमा मान्य नहीं है",
   },
 };
 

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { analyticsRouter } from "../modules/analytics/analytics.route.js";
 import { attendanceRouter } from "../modules/attendance/attendance.route.js";
 import { auditLogRouter } from "../modules/audit-logs/audit-log.route.js";
 import { authRouter } from "../modules/auth/auth.route.js";
@@ -14,6 +15,7 @@ import { organizationRouter } from "../modules/organizations/organization.route.
 import { payrollRouter } from "../modules/payroll/payroll.route.js";
 import { performanceRouter } from "../modules/performance/performance.route.js";
 import { recruitmentRouter } from "../modules/recruitment/recruitment.route.js";
+import { reportsRouter } from "../modules/reports/reports.route.js";
 import { shiftRouter } from "../modules/shifts/shift.route.js";
 import { workflowRouter } from "../modules/workflows/workflow.route.js";
 import { platformPlanRouter, publicPlanRouter } from "../modules/plans/plan.route.js";
@@ -40,6 +42,8 @@ apiRouter.use("/performance", performanceRouter);
 apiRouter.use("/documents", documentRouter);
 apiRouter.use("/notifications", notificationRouter);
 apiRouter.use("/audit-logs", auditLogRouter);
+apiRouter.use("/analytics", analyticsRouter);
+apiRouter.use("/reports", reportsRouter);
 apiRouter.use("/subscription", subscriptionRouter);
 apiRouter.use("/billing", billingRouter);
 apiRouter.use("/platform", platformPlanRouter);
