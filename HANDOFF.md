@@ -2,7 +2,7 @@
 
 ## Current status
 - Phase: T-019 DONE; next T-020 (final local verification)
-- Latest commit: T-019 commit (tests)
+- Latest commit: `da0fab2` (T-019)
 - Verification: T-019 `npm test` (16 files, 82 tests passed with parallel workers), `npm run typecheck`, `npm run lint`, `npm run build`, `npm run openapi:build` (179 operations, 182 schemas), `npm run openapi:validate` (179 documented, 0 missing, 0 extra).
 
 ## Completed work
