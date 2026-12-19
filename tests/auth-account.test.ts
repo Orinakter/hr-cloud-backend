@@ -13,6 +13,8 @@ const newPassword = "NewStrongPass456";
 const orgName = `Account Org ${unique}`;
 let organizationId: string | null = null;
 let verificationToken: string | null = null;
+let googleEmail: string | null = null;
+let googleOrgId: string | null = null;
 
 function cookieValue(setCookie: unknown, name: string): string | undefined {
   const list = Array.isArray(setCookie)
@@ -30,7 +32,12 @@ describe("account security flows", () => {
     if (organizationId) {
       await prisma.organization.deleteMany({ where: { id: organizationId } });
     }
-    await prisma.user.deleteMany({ where: { email: { startsWith: "google-" } } });
+    if (googleOrgId) {
+      await prisma.organization.deleteMany({ where: { id: googleOrgId } });
+    }
+    if (googleEmail) {
+      await prisma.user.deleteMany({ where: { email: googleEmail } });
+    }
     await prisma.user.deleteMany({ where: { email } });
     await prisma.$disconnect();
   });
@@ -156,11 +163,12 @@ describe("account security flows", () => {
     expect(mismatch.body.code).toBe("OAUTH_STATE_INVALID");
 
     const googleSub = `google-sub-${unique}`;
-    const googleEmail = `google-${unique}@example.test`;
+    const createdGoogleEmail = `google-${unique}@example.test`;
+    googleEmail = createdGoogleEmail;
     vi.spyOn(googleOAuthClient, "exchangeCode").mockResolvedValue("mock-access-token");
     vi.spyOn(googleOAuthClient, "getUserInfo").mockResolvedValue({
       sub: googleSub,
-      email: googleEmail,
+      email: createdGoogleEmail,
       emailVerified: true,
       name: "Google User",
       picture: null,
@@ -172,11 +180,12 @@ describe("account security flows", () => {
       .send({ code: "fake-code", state });
     expect(success.status).toBe(200);
     expect(success.body.data.isNewUser).toBe(true);
-    expect(success.body.data.user.email).toBe(googleEmail);
+    expect(success.body.data.user.email).toBe(createdGoogleEmail);
     expect(success.body.data.organization).toBeTruthy();
 
-    const googleOrgId = success.body.data.organization.id as string;
+    googleOrgId = success.body.data.organization.id as string;
     await prisma.organization.deleteMany({ where: { id: googleOrgId } });
+    googleOrgId = null;
 
     const replay = await request(app)
       .post("/api/v1/auth/google/callback")
