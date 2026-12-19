@@ -2,7 +2,7 @@
 
 ## Current status
 - Phase: all roadmap tasks DONE (T-001..T-020); no next task.
-- Latest commit: `pending T-020 commit` (T-020)
+- Latest commit: `27d6239` (T-020)
 - Verification (local, dev Neon DB):
   - `npm test`: 16 files, 82 tests passed (parallel workers, 233.47s).
   - `npm run typecheck`, `npm run lint`, `npm run build`: passed.
